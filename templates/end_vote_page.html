@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="ko">
+
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>Jungle VS</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.3/css/bulma.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background: linear-gradient(135deg, #ebfffc, #e2f3f0, #d8e7e5, #cfdbd9, #c6cecd, #bdc2c1, #b3b6b6, #aaaaaa);
+      min-height: 100vh;
+    }
+
+    .title {
+      font-weight: 700;
+      color: #2c3e50;
+      margin-bottom: 1.5rem;
+    }
+
+    .option-name {
+      font-weight: 500;
+      font-size: 1.1rem;
+    }
+
+    .made-by {
+      font-weight: 300;
+    }
+
+    .topic-box {
+      border: 2px solid #333;
+      margin: 20px auto;
+      padding: 20px;
+      max-width: 600px;
+      border-radius: 10px;
+    }
+
+    .box {
+      width: 40%;
+      display: inline-block;
+      margin: 0 1rem;
+      cursor: default !important;
+    }
+
+    .selected {
+      border: 3px solid #007bff !important;
+      background-color: #e7f1ff;
+    }
+
+    .progress {
+      width: 80%;
+      margin: 1rem auto;
+      background-color: #ff3860;
+    }
+
+    .progress::-webkit-progress-value {
+      background-color: #209cee;
+      transition: width 0.3s ease;
+    }
+
+    .progress::-moz-progress-bar {
+      background-color: #209cee;
+    }
+
+    .progress::-webkit-progress-bar {
+      background-color: #ff3860;
+    }
+
+    .comment_box {
+      padding: 1rem;
+    }
+
+    .navbar-transparent {
+      background-color: transparent;
+      box-shadow: none;
+    }
+
+    .comment-item {
+      padding: 6px 0;
+      border-bottom: 1px solid #eee;
+      font-size: 14px;
+    }
+  </style>
+</head>
+
+<body>
+  <nav class="navbar navbar-transparent" role="navigation" aria-label="main navigation">
+    <div class="container">
+      <div class="navbar-item ">
+        <figure class="image">
+          <img src="{{ url_for('static', filename='logo.png') }}" style="width:250px; min-height:50px;" alt="JungleVS">
+        </figure>
+      </div>
+      <div class="navbar-brand">
+        <div class="navbar-item">
+          <span class="tag is-primary is-medium">
+            <b>{{ user_info.nickname }}</b>님 접속 중
+          </span>
+        </div>
+      </div>
+      <div class="navbar-end">
+        <div class="navbar-item">
+          <div class="buttons">
+            <button class="button is-primary" onclick="location.href = '/'">
+              <strong>🏠 실시간 투표 홈</strong>
+            </button>
+            <button class="button is-danger is-light" onclick="logout()">로그아웃</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <section class="section pb-0">
+    <div class="container">
+      <h1 class="title has-text-centered is-2 ">종료된 투표 리스트</h1>
+      <p class="has-text-centered mb-5">이 투표들은 만료되어 더 이상 참여할 수 없습니다.</p>
+    </div>
+  </section>
+
+  <div id="topic-list">
+    {% for topic in topics %}
+    <div class="topic-box has-background-success-light">
+      <div class="hero">
+        <div class="hero-body">
+          <div class="container has-text-centered">
+            <div class="battle">
+              <div class="box {% if topic.left_count > topic.right_count %}selected{% endif %}">
+                <div class="option">
+                  <div class="option-name">{{ topic.left_item }} ({{ topic.left_count }})</div>
+                </div>
+              </div>
+
+              <div class="box {% if topic.left_count < topic.right_count %}selected{% endif %}">
+                <div class="option">
+                  <div class="option-name">{{ topic.right_item }} ({{ topic.right_count }})</div>
+                </div>
+              </div>
+            </div>
+
+            {% set total = topic.left_count + topic.right_count %}
+            <progress class="progress is-large"
+              value="{% if total == 0 %}1{% else %}{{ topic.left_count }}{% endif %}"
+              max="{% if total == 0 %}2{% else %}{{ total }}{% endif %}"></progress>
+
+            <button class="button has-text-centered m-5" disabled style="background-color: #ccc; cursor: default">
+              투표 종료됨 (결과 발표)
+            </button>
+
+            <div class="is-flex is-justify-content-space-between">
+              <p> {{ topic.expire_at.strftime("%m/%d %H:%M") }} 만료됨 </p>
+              <p>총 투표수: {{ total }}</p>
+              <p class="made-by">made-by: {{ topic.created_by }}</p>
+            </div>
+
+            <hr />
+
+            <div class="is-flex is-align-items-center is-justify-content-center mx-auto">
+              <button class="comment-toggle-btn button is-success" data-topic-id="{{ topic._id }}">
+                댓글 {{ topic.comment_count }}개 확인
+              </button>
+            </div>
+
+            <div id="comment_box_{{ topic._id }}" class="comment_box" style="display: none">
+              <div class="comment_container" style="min-width: 428.38px;">
+                {% for comment in topic.comments %}
+                <div class="comment-item has-text-left">
+                  <p><strong>{{ comment.user_nickname }}</strong>: {{ comment.content }}</p>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="is-flex is-align-items-center is-justify-content-center mx-auto pb-6">
+    <button id="load-more-btn" class="button is-success" onclick="loadMore()">
+      종료된 투표 더보기 (+10)
+    </button>
+  </div>
+
+  <div class="section has-text-centered pt-0">
+      <button class="button is-light" onclick="location.href='/'">메인으로 돌아가기</button>
+  </div>
+
+  <script>
+    let currentCount = 10;
+
+    function logout() {
+      document.cookie = "mytoken=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+      window.location.href = "/login";
+    }
+
+    function loadMore() {
+      $.ajax({
+        type: "GET",
+        url: "/api/get_topics",
+        data: {
+          skip: currentCount,
+          trash: 'false'
+        },
+        success: function (response) {
+          let newTopics = response.topics;
+
+          if (newTopics.length === 0) {
+            alert("더 이상 불러올 주제가 없습니다.");
+            $("#load-more-btn").hide();
+            return;
+          }
+
+          newTopics.forEach((topic) => {
+            let total = topic.left_count + topic.right_count;
+            let barVal = total === 0 ? 1 : topic.left_count;
+            let barMax = total === 0 ? 2 : total;
+
+            let leftWinner = topic.left_count > topic.right_count ? 'selected' : '';
+            let rightWinner = topic.left_count < topic.right_count ? 'selected' : '';
+            
+            let expire = new Date(topic.expire_at);
+            let timeStr = (expire.getMonth() + 1) + "/" + expire.getDate() + " " + expire.getHours() + ":" + expire.getMinutes();
+
+            let tempHtml = `
+                <div class="topic-box has-background-success-light">
+                  <div class="hero">
+                    <div class="hero-body">
+                      <div class="container has-text-centered">
+                        <div class="battle">
+                          <div class="box ${leftWinner}">
+                            <div class="option">
+                              <div class="option-name">${topic.left_item} (${topic.left_count})</div>
+                            </div>
+                          </div>
+                          <div class="box ${rightWinner}">
+                            <div class="option">
+                              <div class="option-name">${topic.right_item} (${topic.right_count})</div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <progress class="progress is-large" value="${barVal}" max="${barMax}"></progress>
+
+                        <button class="button has-text-centered m-5" disabled style="background-color: #ccc; cursor: default">
+                          투표 종료됨 (결과 발표)
+                        </button>
+
+                        <div class="is-flex is-justify-content-space-between">
+                          <p>${timeStr} 만료됨</p>
+                          <p>총 투표수: ${total}</p>
+                          <p class="made-by">made-by: ${topic.created_by}</p>
+                        </div>
+
+                        <hr />
+
+                        <div class="is-flex is-align-items-center is-justify-content-center mx-auto">
+                          <button class="comment-toggle-btn button is-success" data-topic-id="${topic._id}">
+                            댓글 ${topic.comment_count || 0}개 확인
+                          </button>
+                        </div>
+
+                        <div id="comment_box_${topic._id}" class="comment_box" style="display: none">
+                          <div class="comment_container" style="min-width: 428.38px;">
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>`;
+            $("#topic-list").append(tempHtml);
+            getComments(topic._id); // 댓글 목록도 같이 불러오기
+          });
+          attachToggleEvents();
+          currentCount += 10;
+        },
+      });
+    }
+
+    function attachToggleEvents() {
+      $(".comment-toggle-btn").off("click").on("click", function () {
+        const topicId = $(this).data("topic-id");
+        const commentBox = $(`#comment_box_${topicId}`);
+        commentBox.toggle();
+
+        let isVisible = commentBox.is(":visible");
+        let btn = $(this);
+        let currentText = btn.text();
+        let countMatch = currentText.match(/\d+/);
+        let count = countMatch ? countMatch[0] : "0";
+
+        if (isVisible) {
+          btn.text(`댓글 ${count}개 접기`);
+        } else {
+          btn.text(`댓글 ${count}개 확인`);
+        }
+      });
+    };
+
+    function getComments(topicId) {
+      $.ajax({
+        type: "GET",
+        url: "/api/get_comments",
+        data: { topic_id: topicId },
+        success: function (response) {
+          const commentBox = $(`#comment_box_${topicId}`);
+          const list = commentBox.find('.comment_container');
+          list.empty();
+
+          if (response.comments && response.comments.length > 0) {
+            response.comments.forEach(comment => {
+              list.append(`<div class="comment-item has-text-left">
+                  <p><strong>${comment.user_nickname}</strong>: ${comment.content}</p>
+                </div>`);
+            });
+          }
+        },
+      });
+    }
+
+    $(document).ready(function () {
+      attachToggleEvents();
+    });
+  </script>
+</body>
+
+</html>
